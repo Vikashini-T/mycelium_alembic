@@ -80,13 +80,13 @@ class MyceliumAlembic {
 
       if (isSelectable) {
         this.selectedNode = { row: hit.row, col: hit.col };
-      } else {
+      } else if (!this.grid.coolFlask(hit.row, hit.col)) {
         this.grid.rotateCell(hit.row, hit.col);
         if (!this.grid.cells[this.selectedNode.row]?.[this.selectedNode.col]?.connected) {
           this.selectedNode = { row: 1, col: 0 };
         }
-        this.syncPuzzleStatus();
       }
+      this.syncPuzzleStatus();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -237,6 +237,7 @@ class MyceliumAlembic {
    */
   update(dt) {
     this.grid.updateCondensation(dt);
+    this.syncPuzzleStatus();
   }
 }
 

@@ -39,7 +39,9 @@ export class AlembicGrid {
         vapors: [], // active vapor fractions reaching this cell
         compatible: true, // whether arriving vapor fractions can be processed together
         condensationProgress: 0, // 0..1 liquid condensation / fill level
-        operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'conflict' | 'offline'
+        temperature: 22, // °C (safe limit: 85°C)
+        overheated: false,
+        operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'conflict' | 'overheated' | 'offline'
         connected: false,
       }))
     );
@@ -259,16 +261,46 @@ export class AlembicGrid {
             cell.operatingState = !cell.connected ? 'offline' : 'conflict';
           }
         } else if (cell.stationRole === 'vessel') {
-          if (validRoute && cell.vapors.length > 0) {
-            cell.operatingState = 'collecting';
-            cell.condensationProgress = Math.min(1, cell.condensationProgress + dt * 0.25);
+          if (cell.overheated) {
+            cell.temperature = Math.max(22, cell.temperature - dt * 4);
+            cell.condensationProgress = 0;
+            cell.isPure = false;
+            cell.operatingState = 'overheated';
+          } else if (validRoute && cell.vapors.length > 0) {
+            cell.temperature = Math.min(100, cell.temperature + dt * 5.5);
+            if (cell.temperature >= 85) {
+              cell.overheated = true;
+              cell.condensationProgress = 0;
+              cell.isPure = false;
+              cell.operatingState = 'overheated';
+            } else {
+              cell.operatingState = 'collecting';
+              cell.condensationProgress = Math.min(1, cell.condensationProgress + dt * 0.25);
+            }
           } else {
+            cell.temperature = Math.max(22, cell.temperature - dt * 8);
             cell.condensationProgress = Math.max(0, cell.condensationProgress - dt * 0.5);
             cell.operatingState = !cell.connected ? 'offline' : 'conflict';
           }
         }
       }
     }
+  }
+
+  /**
+   * Vents/cools a flask, reducing its temperature and clearing overheat below 70°C.
+   * @param {number} row
+   * @param {number} col
+   * @returns {boolean}
+   */
+  coolFlask(row, col) {
+    const cell = this.cells[row]?.[col];
+    if (!cell || cell.type !== 'station' || cell.stationRole !== 'vessel') return false;
+    cell.temperature = Math.max(22, cell.temperature - 28);
+    if (cell.temperature < 70) {
+      cell.overheated = false;
+    }
+    return true;
   }
 
   /**
@@ -309,6 +341,7 @@ export class AlembicGrid {
         const valid =
           cell.connected &&
           cell.compatible &&
+          !cell.overheated &&
           !this.hasMisalignedPorts(r, c) &&
           cell.vapors.length > 0;
 

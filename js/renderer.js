@@ -189,6 +189,30 @@ export class Renderer {
         ctx.fillStyle = `rgba(217, 155, 67, ${0.45 + 0.35 * pulse})`;
         ctx.fill();
       }
+
+      // Temperature bar & overheating warning
+      const tempRatio = Math.min(1, Math.max(0, (cell.temperature - 20) / 80));
+      const barH = rStation * 1.5;
+      const barX = midX + rStation + 5;
+      const barY = midY - barH * 0.5;
+      ctx.fillStyle = 'rgba(13, 21, 18, 0.9)';
+      ctx.fillRect(barX, barY, 4, barH);
+      ctx.fillStyle = cell.overheated
+        ? '#e06c75'
+        : cell.temperature >= 70
+          ? '#d99b43'
+          : '#3dd6b5';
+      ctx.fillRect(barX, barY + barH * (1 - tempRatio), 4, barH * tempRatio);
+
+      if (cell.temperature >= 70) {
+        ctx.beginPath();
+        ctx.arc(midX, midY, rStation + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = cell.overheated
+          ? `rgba(224, 108, 117, ${0.6 + 0.4 * pulse})`
+          : `rgba(217, 155, 67, ${0.4 + 0.4 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
     }
 
     // Operating state label
@@ -196,12 +220,12 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const stateLabel =
-      cell.stationRole === 'vessel' && cell.operatingState === 'collecting'
-        ? cell.isPure
-          ? 'PURE ELIXIR'
-          : 'IMPURE'
-        : cell.operatingState.toUpperCase();
-    ctx.fillStyle = !cell.compatible ? '#e06c75' : isConn ? accent : '#7a9188';
+      cell.overheated
+        ? `OVERHEATED ${Math.round(cell.temperature)}°C`
+        : cell.stationRole === 'vessel' && cell.operatingState === 'collecting'
+          ? `${cell.isPure ? 'PURE' : 'IMPURE'} ${Math.round(cell.temperature)}°C`
+          : cell.operatingState.toUpperCase();
+    ctx.fillStyle = !cell.compatible || cell.overheated ? '#e06c75' : isConn ? accent : '#7a9188';
     ctx.fillText(stateLabel, midX, midY + rStation + 3);
 
     // Vapor fraction compatibility pips
