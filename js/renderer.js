@@ -170,8 +170,20 @@ export class Renderer {
     ctx.font = `600 ${Math.max(8, Math.floor(cellSize * 0.14))}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = isConn ? accent : '#7a9188';
+    ctx.fillStyle = !cell.compatible ? '#e06c75' : isConn ? accent : '#7a9188';
     ctx.fillText(cell.operatingState.toUpperCase(), midX, midY + rStation + 3);
+
+    // Vapor fraction compatibility pips
+    if (isConn && cell.vapors.length > 0) {
+      const pipR = 3.2;
+      const startX = midX - ((cell.vapors.length - 1) * 9) * 0.5;
+      cell.vapors.forEach((vKey, idx) => {
+        ctx.beginPath();
+        ctx.arc(startX + idx * 9, midY - rStation - 6, pipR, 0, Math.PI * 2);
+        ctx.fillStyle = CONFIG.vapors[vKey]?.color || '#3dd6b5';
+        ctx.fill();
+      });
+    }
   }
 
   /**
@@ -261,6 +273,17 @@ export class Renderer {
             ctx.moveTo(midX, midY);
             ctx.lineTo(midX + dx, midY + dy);
             ctx.stroke();
+
+            // Animated vapor fraction packets traveling along connected pathways
+            const vaporKey = cell.vapors[d % Math.max(1, cell.vapors.length)];
+            const vaporColor = CONFIG.vapors[vaporKey]?.color || '#3dd6b5';
+            const t = (time * 0.75 + (r + c + d) * 0.25) % 1;
+            const px = midX + dx * t;
+            const py = midY + dy * t;
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(2.5, cellSize * 0.065), 0, Math.PI * 2);
+            ctx.fillStyle = vaporColor;
+            ctx.fill();
           } else {
             // Disconnected: dim dormant moss-slate with dashed core
             ctx.strokeStyle = 'rgba(90, 115, 105, 0.35)';

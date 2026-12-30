@@ -16,4 +16,9 @@ export const CONFIG = {
     gridSpacing: 48,
     maxDpr: 2,
   },
+  vapors: {
+    ether: { label: 'Spore Ether', color: '#3dd6b5', compatibleWith: ['ether', 'mist'] },
+    mist: { label: 'Grove Mist', color: '#5ec2f0', compatibleWith: ['ether', 'mist'] },
+    amber: { label: 'Resin Fume', color: '#d99b43', compatibleWith: ['amber'] },
+  },
 };

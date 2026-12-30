@@ -1,3 +1,5 @@
+import { CONFIG } from './config.js';
+
 /**
  * Grid model for Mycelium Alembic.
  * Cell types: 'empty' | 'pathway' | 'junction' | 'dead-end' | 'station'
@@ -33,21 +35,25 @@ export class AlembicGrid {
         type: 'empty',
         ports: [false, false, false, false], // [N, E, S, W]
         stationRole: null, // 'source' | 'condenser' | 'vessel'
+        vaporType: null, // 'ether' | 'mist' | 'amber' (for sources)
+        vapors: [], // active vapor fractions reaching this cell
+        compatible: true, // whether arriving vapor fractions can be processed together
         operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'offline'
         connected: false,
       }))
     );
 
-    const setCell = (r, c, type, ports, stationRole = null) => {
+    const setCell = (r, c, type, ports, stationRole = null, vaporType = null) => {
       const cell = this.cells[r]?.[c];
       if (!cell) return;
       cell.type = type;
       cell.ports = [...ports];
       cell.stationRole = stationRole;
+      cell.vaporType = vaporType;
     };
 
-    // Row 1: Vapor Source -> Pathway -> Junction -> Pathway -> Condenser -> Vessel
-    setCell(1, 0, 'station', [false, true, false, false], 'source');
+    // Row 1: Spore Ether Source -> Pathway -> Junction -> Pathway -> Condenser -> Vessel
+    setCell(1, 0, 'station', [false, true, false, false], 'source', 'ether');
     setCell(1, 1, 'pathway', [false, true, false, true]); // E-W
     setCell(1, 2, 'junction', [false, true, true, true]); // E-S-W
     setCell(1, 3, 'pathway', [false, true, false, true]); // E-W
@@ -64,6 +70,10 @@ export class AlembicGrid {
     setCell(3, 3, 'pathway', [true, false, true, false]); // Rotated N-S (disconnected from (3,2) E!)
     setCell(3, 4, 'pathway', [true, true, false, false]); // N-E corner (connects up to condenser (1,4) via (2,4))
     setCell(2, 4, 'pathway', [true, false, true, false]); // N-S
+
+    // Second Vapor Input (Grove Mist) at (3, 0) -> (3, 1) -> connects to (3, 2)
+    setCell(3, 0, 'station', [false, true, false, false], 'source', 'mist');
+    setCell(3, 1, 'pathway', [false, true, false, true]); // E-W
 
     // Isolated dead-end & disconnected station cluster
     setCell(4, 5, 'dead-end', [false, true, false, false]);
@@ -133,10 +143,13 @@ export class AlembicGrid {
       for (let c = 0; c < this.cols; c++) {
         const cell = this.cells[r][c];
         cell.connected = false;
+        cell.vapors = [];
+        cell.compatible = true;
         cell.operatingState = 'offline';
         if (cell.type === 'station' && cell.stationRole === 'source') {
           cell.connected = true;
           cell.operatingState = 'active';
+          if (cell.vaporType) cell.vapors.push(cell.vaporType);
           queue.push(cell);
         }
       }
@@ -150,22 +163,47 @@ export class AlembicGrid {
         const nr = current.row + DY[dir];
         const nc = current.col + DX[dir];
         const neighbor = this.cells[nr]?.[nc];
-        if (!neighbor || neighbor.type === 'empty' || neighbor.connected) continue;
+        if (!neighbor || neighbor.type === 'empty') continue;
 
         // Mutual port match required
         if (neighbor.ports[OPPOSITE[dir]]) {
-          neighbor.connected = true;
+          let changed = false;
+          if (!neighbor.connected) {
+            neighbor.connected = true;
+            changed = true;
+          }
+          for (const v of current.vapors) {
+            if (!neighbor.vapors.includes(v)) {
+              neighbor.vapors.push(v);
+              changed = true;
+            }
+          }
+          neighbor.compatible = this.areVaporsCompatible(neighbor.vapors);
+
           if (neighbor.type === 'station') {
-            neighbor.operatingState =
-              neighbor.stationRole === 'condenser'
+            neighbor.operatingState = !neighbor.compatible
+              ? 'conflict'
+              : neighbor.stationRole === 'condenser'
                 ? 'condensing'
                 : neighbor.stationRole === 'vessel'
                   ? 'collecting'
                   : 'active';
           }
-          queue.push(neighbor);
+          if (changed) queue.push(neighbor);
         }
       }
     }
+  }
+
+  /**
+   * Checks whether a list of vapor fractions can be processed together.
+   * @param {string[]} vapors
+   * @returns {boolean}
+   */
+  areVaporsCompatible(vapors) {
+    if (vapors.length <= 1) return true;
+    const first = CONFIG.vapors[vapors[0]];
+    if (!first) return true;
+    return vapors.every((v) => first.compatibleWith.includes(v));
   }
 }
