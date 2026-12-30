@@ -10,11 +10,14 @@ class MyceliumAlembic {
     this.statusEl = document.getElementById('hud-status');
     this.statusTextEl = this.statusEl?.querySelector('.status-text');
     this.purityEl = document.getElementById('hud-purity');
+    this.movesEl = document.getElementById('hud-moves');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
 
     this.grid = new AlembicGrid(8, 6);
+    this.movesRemaining = 12;
+    this.bestPureVessels = 0;
     this.selectedNode = { row: 1, col: 0 };
     this.hoveredCell = null;
     this.renderer = new Renderer(this.canvas);
@@ -72,25 +75,36 @@ class MyceliumAlembic {
       );
       if (!hit) return;
 
+      if (this.movesRemaining <= 0) return;
+
       const selectable = this.grid.getSelectableNeighbors(
         this.selectedNode.row,
         this.selectedNode.col
       );
       const isSelectable = selectable.some((n) => n.row === hit.row && n.col === hit.col);
 
+      let actionTaken = false;
       if (isSelectable) {
         this.selectedNode = { row: hit.row, col: hit.col };
-      } else if (!this.grid.coolFlask(hit.row, hit.col)) {
-        this.grid.rotateCell(hit.row, hit.col);
+        actionTaken = true;
+      } else if (this.grid.coolFlask(hit.row, hit.col)) {
+        actionTaken = true;
+      } else if (this.grid.rotateCell(hit.row, hit.col)) {
         if (!this.grid.cells[this.selectedNode.row]?.[this.selectedNode.col]?.connected) {
           this.selectedNode = { row: 1, col: 0 };
         }
+        actionTaken = true;
+      }
+
+      if (actionTaken) {
+        this.consumeMove();
       }
       this.syncPuzzleStatus();
     });
 
     window.addEventListener('keydown', (e) => {
       if (this.menuOverlay?.classList.contains('is-visible')) return;
+      if (this.movesRemaining <= 0) return;
 
       const dirMap = {
         ArrowUp: 0,
@@ -112,14 +126,31 @@ class MyceliumAlembic {
         );
         if (target) {
           this.selectedNode = target;
+          this.consumeMove();
+          this.syncPuzzleStatus();
         }
       } else if (e.code === 'KeyR' || e.code === 'Space') {
         e.preventDefault();
         const target = this.hoveredCell || this.selectedNode;
-        this.grid.rotateCell(target.row, target.col);
-        this.syncPuzzleStatus();
+        if (this.grid.rotateCell(target.row, target.col)) {
+          this.consumeMove();
+          this.syncPuzzleStatus();
+        }
       }
     });
+  }
+
+  /**
+   * Consumes one move from the budget and awards a +2 move refund
+   * when a new pure vessel is isolated.
+   */
+  consumeMove() {
+    this.movesRemaining = Math.max(0, this.movesRemaining - 1);
+    const report = this.grid.getPurityReport();
+    if (report.pureVessels > this.bestPureVessels) {
+      this.bestPureVessels = report.pureVessels;
+      this.movesRemaining += 2;
+    }
   }
 
   /**
@@ -134,8 +165,16 @@ class MyceliumAlembic {
       this.purityEl.classList.toggle('is-pure', report.allPure);
     }
 
+    if (this.movesEl) {
+      this.movesEl.textContent = `Moves: ${this.movesRemaining}`;
+      this.movesEl.classList.toggle('is-low', this.movesRemaining > 0 && this.movesRemaining <= 3);
+      this.movesEl.classList.toggle('is-empty', this.movesRemaining <= 0);
+    }
+
     if (report.allPure) {
       this.setStatus('Pure Elixir Isolated!', true);
+    } else if (this.movesRemaining <= 0) {
+      this.setStatus('Out of Moves', false);
     } else {
       this.setStatus('Simulation Active', true);
     }
