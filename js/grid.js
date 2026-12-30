@@ -87,6 +87,42 @@ export class AlembicGrid {
   }
 
   /**
+   * Checks whether movement from (row, col) in direction dir (0=N,1=E,2=S,3=W)
+   * is valid: target must exist, not be empty, have a mutual port, and both cells must be connected.
+   * @param {number} row
+   * @param {number} col
+   * @param {number} dir
+   * @returns {{ row: number, col: number } | null}
+   */
+  getMoveTarget(row, col, dir) {
+    const current = this.cells[row]?.[col];
+    if (!current || !current.connected || !current.ports[dir]) return null;
+
+    const nr = row + DY[dir];
+    const nc = col + DX[dir];
+    const neighbor = this.cells[nr]?.[nc];
+    if (!neighbor || neighbor.type === 'empty' || !neighbor.connected) return null;
+    if (!neighbor.ports[OPPOSITE[dir]]) return null;
+
+    return { row: nr, col: nc };
+  }
+
+  /**
+   * Returns all valid adjacent nodes reachable from (row, col).
+   * @param {number} row
+   * @param {number} col
+   * @returns {Array<{ row: number, col: number }>}
+   */
+  getSelectableNeighbors(row, col) {
+    const targets = [];
+    for (let dir = 0; dir < 4; dir++) {
+      const target = this.getMoveTarget(row, col, dir);
+      if (target) targets.push(target);
+    }
+    return targets;
+  }
+
+  /**
    * Runs BFS from all 'source' stations to mark connected vs. disconnected cells.
    */
   recomputeConnections() {

@@ -98,8 +98,9 @@ export class Renderer {
    * Renders the full subterranean fungal-grove scene and structured grid.
    * @param {number} [time=0] - Elapsed time in seconds.
    * @param {import('./grid.js').AlembicGrid} [grid]
+   * @param {{ selected?: {row:number, col:number}, hovered?: {row:number, col:number}|null }} [uiState]
    */
-  render(time = 0, grid = null) {
+  render(time = 0, grid = null, uiState = {}) {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
 
@@ -107,7 +108,7 @@ export class Renderer {
     this.drawPlayableArea();
     this.drawHyphaeAndRoots();
     if (grid) {
-      this.drawGrid(grid, time);
+      this.drawGrid(grid, time, uiState);
     }
     this.drawUndergroundWalls();
     this.drawLabStructures(time);
@@ -133,8 +134,9 @@ export class Renderer {
    * Draws the structured grid, pathways, junctions, dead-ends, and stations.
    * @param {import('./grid.js').AlembicGrid} grid
    * @param {number} time
+   * @param {{ selected?: {row:number, col:number}, hovered?: {row:number, col:number}|null }} [uiState]
    */
-  drawGrid(grid, time) {
+  drawGrid(grid, time, uiState = {}) {
     const { ctx, playArea } = this;
     const pad = 14;
     const cellSize = Math.floor(
@@ -146,6 +148,10 @@ export class Renderer {
     const gy = Math.floor(playArea.y + (playArea.h - totalH) * 0.5);
 
     this.gridLayout = { x: gx, y: gy, cellSize, cols: grid.cols, rows: grid.rows };
+
+    const selected = uiState.selected || null;
+    const hovered = uiState.hovered || null;
+    const selectable = selected ? grid.getSelectableNeighbors(selected.row, selected.col) : [];
 
     for (let r = 0; r < grid.rows; r++) {
       for (let c = 0; c < grid.cols; c++) {
@@ -264,6 +270,45 @@ export class Renderer {
 
         ctx.restore();
       }
+    }
+
+    // Highlight selectable neighbor nodes
+    for (const n of selectable) {
+      const nx = gx + n.col * cellSize + cellSize * 0.5;
+      const ny = gy + n.row * cellSize + cellSize * 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(nx, ny, cellSize * 0.36, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(61, 214, 181, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Highlight hovered cell
+    if (hovered) {
+      const hx = gx + hovered.col * cellSize;
+      const hy = gy + hovered.row * cellSize;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(215, 228, 222, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hx + 3, hy + 3, cellSize - 6, cellSize - 6);
+      ctx.restore();
+    }
+
+    // Highlight currently selected node
+    if (selected) {
+      const sx = gx + selected.col * cellSize + cellSize * 0.5;
+      const sy = gy + selected.row * cellSize + cellSize * 0.5;
+      const ringPulse = 0.8 + 0.2 * Math.sin(time * 4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sx, sy, cellSize * 0.38, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(61, 214, 181, ${0.9 * ringPulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

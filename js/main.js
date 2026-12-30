@@ -14,6 +14,8 @@ class MyceliumAlembic {
     this.activeScreenId = 'screen-main';
 
     this.grid = new AlembicGrid(8, 6);
+    this.selectedNode = { row: 1, col: 0 };
+    this.hoveredCell = null;
     this.renderer = new Renderer(this.canvas);
     this.isInitialized = false;
     this.isRunning = false;
@@ -32,13 +34,7 @@ class MyceliumAlembic {
 
     this.renderer.resize();
     window.addEventListener('resize', this.handleResize);
-    this.canvas.addEventListener('click', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const hit = this.renderer.getCellAtPoint(e.clientX - rect.left, e.clientY - rect.top, this.grid);
-      if (hit) {
-        this.grid.rotateCell(hit.row, hit.col);
-      }
-    });
+    this.bindInputEvents();
     this.bindMenuEvents();
 
     this.isInitialized = true;
@@ -47,6 +43,80 @@ class MyceliumAlembic {
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  /**
+   * Binds keyboard and mouse controls for node selection, movement, and rotation.
+   */
+  bindInputEvents() {
+    this.canvas.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.hoveredCell = this.renderer.getCellAtPoint(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        this.grid
+      );
+    });
+
+    this.canvas.addEventListener('mouseleave', () => {
+      this.hoveredCell = null;
+    });
+
+    this.canvas.addEventListener('click', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const hit = this.renderer.getCellAtPoint(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        this.grid
+      );
+      if (!hit) return;
+
+      const selectable = this.grid.getSelectableNeighbors(
+        this.selectedNode.row,
+        this.selectedNode.col
+      );
+      const isSelectable = selectable.some((n) => n.row === hit.row && n.col === hit.col);
+
+      if (isSelectable) {
+        this.selectedNode = { row: hit.row, col: hit.col };
+      } else {
+        this.grid.rotateCell(hit.row, hit.col);
+        if (!this.grid.cells[this.selectedNode.row]?.[this.selectedNode.col]?.connected) {
+          this.selectedNode = { row: 1, col: 0 };
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (this.menuOverlay?.classList.contains('is-visible')) return;
+
+      const dirMap = {
+        ArrowUp: 0,
+        KeyW: 0,
+        ArrowRight: 1,
+        KeyD: 1,
+        ArrowDown: 2,
+        KeyS: 2,
+        ArrowLeft: 3,
+        KeyA: 3,
+      };
+
+      if (e.code in dirMap) {
+        e.preventDefault();
+        const target = this.grid.getMoveTarget(
+          this.selectedNode.row,
+          this.selectedNode.col,
+          dirMap[e.code]
+        );
+        if (target) {
+          this.selectedNode = target;
+        }
+      } else if (e.code === 'KeyR' || e.code === 'Space') {
+        e.preventDefault();
+        const target = this.hoveredCell || this.selectedNode;
+        this.grid.rotateCell(target.row, target.col);
+      }
+    });
   }
 
   /**
@@ -131,7 +201,10 @@ class MyceliumAlembic {
     this.lastTimestamp = timestamp;
 
     this.update(dt);
-    this.renderer.render(timestamp * 0.001, this.grid);
+    this.renderer.render(timestamp * 0.001, this.grid, {
+      selected: this.selectedNode,
+      hovered: this.hoveredCell,
+    });
 
     this.rafId = requestAnimationFrame(this.loop);
   }
