@@ -33,6 +33,7 @@ export class AlembicGrid {
         type: 'empty',
         ports: [false, false, false, false], // [N, E, S, W]
         stationRole: null, // 'source' | 'condenser' | 'vessel'
+        operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'offline'
         connected: false,
       }))
     );
@@ -132,8 +133,10 @@ export class AlembicGrid {
       for (let c = 0; c < this.cols; c++) {
         const cell = this.cells[r][c];
         cell.connected = false;
+        cell.operatingState = 'offline';
         if (cell.type === 'station' && cell.stationRole === 'source') {
           cell.connected = true;
+          cell.operatingState = 'active';
           queue.push(cell);
         }
       }
@@ -152,6 +155,14 @@ export class AlembicGrid {
         // Mutual port match required
         if (neighbor.ports[OPPOSITE[dir]]) {
           neighbor.connected = true;
+          if (neighbor.type === 'station') {
+            neighbor.operatingState =
+              neighbor.stationRole === 'condenser'
+                ? 'condensing'
+                : neighbor.stationRole === 'vessel'
+                  ? 'collecting'
+                  : 'active';
+          }
           queue.push(neighbor);
         }
       }

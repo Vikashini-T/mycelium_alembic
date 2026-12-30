@@ -117,6 +117,64 @@ export class Renderer {
   }
 
   /**
+   * Draws an alembic station (vapor input, condensation chamber, or collection flask)
+   * with its current operating state visually indicated.
+   */
+  drawStationNode(midX, midY, cellSize, cell, time) {
+    const { ctx } = this;
+    const isConn = cell.connected;
+    const rStation = cellSize * 0.3;
+    const pulse = 0.65 + 0.35 * Math.sin(time * 3);
+
+    const accent =
+      cell.stationRole === 'vessel'
+        ? '#d99b43'
+        : cell.stationRole === 'condenser'
+          ? '#6ee7d0'
+          : '#3dd6b5';
+
+    // Outer chamber ring
+    ctx.beginPath();
+    ctx.arc(midX, midY, rStation, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d1613';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = isConn ? accent : '#52655d';
+    ctx.stroke();
+
+    // Role-specific inner visual
+    if (cell.stationRole === 'source') {
+      // Vapor Input: glowing vent core + rising mist dot
+      ctx.beginPath();
+      ctx.arc(midX, midY, rStation * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.5 + 0.4 * pulse;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (cell.stationRole === 'condenser') {
+      // Condensation Chamber: internal coil ring
+      ctx.beginPath();
+      ctx.arc(midX, midY, rStation * 0.52, 0, Math.PI * 1.5);
+      ctx.strokeStyle = isConn ? accent : '#5c7068';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (cell.stationRole === 'vessel') {
+      // Collection Flask: elixir fill level
+      ctx.beginPath();
+      ctx.arc(midX, midY, rStation * 0.58, 0, Math.PI, false);
+      ctx.fillStyle = isConn ? `rgba(217, 155, 67, ${0.55 + 0.3 * pulse})` : 'rgba(90, 110, 102, 0.25)';
+      ctx.fill();
+    }
+
+    // Operating state label
+    ctx.font = `600 ${Math.max(8, Math.floor(cellSize * 0.14))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = isConn ? accent : '#7a9188';
+    ctx.fillText(cell.operatingState.toUpperCase(), midX, midY + rStation + 3);
+  }
+
+  /**
    * Maps a canvas-local (CSS px) point to a grid cell { row, col } or null.
    * @param {number} x
    * @param {number} y
@@ -244,28 +302,7 @@ export class Renderer {
             ctx.fill();
           }
         } else if (cell.type === 'station') {
-          const rStation = cellSize * 0.28;
-          ctx.beginPath();
-          ctx.arc(midX, midY, rStation, 0, Math.PI * 2);
-          ctx.fillStyle = '#0e1714';
-          ctx.fill();
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = isConn
-            ? cell.stationRole === 'vessel'
-              ? '#d99b43'
-              : '#3dd6b5'
-            : '#5c7068';
-          ctx.stroke();
-
-          // Inner core indicator
-          ctx.beginPath();
-          ctx.arc(midX, midY, rStation * 0.45, 0, Math.PI * 2);
-          ctx.fillStyle = isConn
-            ? cell.stationRole === 'vessel'
-              ? '#d99b43'
-              : '#3dd6b5'
-            : 'rgba(217, 155, 67, 0.45)';
-          ctx.fill();
+          this.drawStationNode(midX, midY, cellSize, cell, time);
         }
 
         ctx.restore();
