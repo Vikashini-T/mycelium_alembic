@@ -11,11 +11,13 @@ class MyceliumAlembic {
     this.statusTextEl = this.statusEl?.querySelector('.status-text');
     this.purityEl = document.getElementById('hud-purity');
     this.movesEl = document.getElementById('hud-moves');
+    this.levelBannerEl = document.getElementById('level-banner');
+    this.nextLevelBtn = document.getElementById('btn-next-level');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
 
-    this.grid = new AlembicGrid(8, 6);
+    this.grid = new AlembicGrid(8, 6, 1);
     this.movesRemaining = 12;
     this.exactMatchRefunded = false;
     this.refundFeedbackTimer = null;
@@ -215,12 +217,40 @@ class MyceliumAlembic {
       this.showScreen('screen-credits');
     });
 
+    this.nextLevelBtn?.addEventListener('click', () => {
+      const next = this.grid.level === 1 ? 2 : 1;
+      this.loadLevel(next);
+    });
+
     document.querySelectorAll('[data-back-to]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.getAttribute('data-back-to');
         if (targetId) this.showScreen(targetId);
       });
     });
+  }
+
+  /**
+   * Loads a specific level (1 or 2) with its grid dimensions and move budget.
+   * @param {number} level
+   */
+  loadLevel(level) {
+    this.grid = level === 2 ? new AlembicGrid(9, 7, 2) : new AlembicGrid(8, 6, 1);
+    this.movesRemaining = level === 2 ? 14 : 12;
+    this.exactMatchRefunded = false;
+    this.selectedNode = { row: 1, col: 0 };
+    this.hoveredCell = null;
+
+    if (this.nextLevelBtn) {
+      this.nextLevelBtn.textContent = level === 2 ? 'Level 1' : 'Level 2';
+    }
+    if (this.levelBannerEl) {
+      this.levelBannerEl.innerHTML =
+        level === 2
+          ? '<strong>Level 2: Twin Alembics</strong> — Align both upper &amp; lower networks with <em>Spore Ether</em> &amp; <em>Grove Mist</em>. Watch for moving dormant spores!'
+          : '<strong>Level 1: First Distillation</strong> — Rotate conduits to guide <em>Spore Ether</em> &amp; <em>Grove Mist</em> into the flask. Click the flask to cool it; avoid dormant spore dead-ends.';
+    }
+    this.syncPuzzleStatus();
   }
 
   /**

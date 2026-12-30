@@ -15,17 +15,15 @@ export class AlembicGrid {
    * @param {number} cols
    * @param {number} rows
    */
-  constructor(cols = 8, rows = 6) {
+  constructor(cols = 8, rows = 6, level = 1) {
     this.cols = cols;
     this.rows = rows;
+    this.level = level;
     this.cells = [];
     this.hazardTimer = 0;
-    this.hazardInterval = 3.5;
-    this.hazardCycles = [
-      { cells: [{ row: 4, col: 2 }, { row: 5, col: 2 }], index: 0, ports: [true, false, false, false] },
-      { cells: [{ row: 4, col: 5 }, { row: 5, col: 5 }], index: 0, ports: [false, true, false, false] },
-    ];
-    this.buildInitialLayout();
+    this.hazardInterval = level === 2 ? 2.6 : 3.5;
+    this.hazardCycles = [];
+    this.buildInitialLayout(level);
     this.recomputeConnections();
   }
 
@@ -33,7 +31,7 @@ export class AlembicGrid {
    * Creates a structured puzzle/simulation layout with pathways, junctions,
    * dead-ends, and alembic processing stations (some connected, some disconnected).
    */
-  buildInitialLayout() {
+  buildInitialLayout(level = 1) {
     this.cells = Array.from({ length: this.rows }, (_, r) =>
       Array.from({ length: this.cols }, (_, c) => ({
         row: r,
@@ -60,6 +58,52 @@ export class AlembicGrid {
       cell.stationRole = stationRole;
       cell.vaporType = vaporType;
     };
+
+    if (level === 2) {
+      // Level 2 (9x7): Twin Alembics — larger network, multiple condensers & vessels
+      this.hazardCycles = [
+        { cells: [{ row: 2, col: 4 }, { row: 3, col: 4 }], index: 0, ports: [true, false, false, false] },
+        { cells: [{ row: 5, col: 2 }, { row: 6, col: 2 }], index: 0, ports: [false, true, false, false] },
+        { cells: [{ row: 5, col: 6 }, { row: 6, col: 6 }], index: 0, ports: [true, false, false, false] },
+      ];
+
+      // Upper Alembic Array (Row 1)
+      setCell(1, 0, 'station', [false, true, false, false], 'source', 'ether');
+      setCell(1, 1, 'pathway', [true, false, true, false]); // N-S -> needs rotation to E-W
+      setCell(1, 2, 'junction', [false, true, true, true]); // E-S-W
+      setCell(1, 3, 'pathway', [false, true, false, true]); // E-W
+      setCell(1, 4, 'station', [false, true, false, true], 'condenser');
+      setCell(1, 5, 'pathway', [true, false, true, false]); // N-S -> needs rotation to E-W
+      setCell(1, 6, 'pathway', [false, true, false, true]); // E-W
+      setCell(1, 7, 'station', [false, false, false, true], 'vessel');
+
+      // Central Mist Feed (Row 3 -> splits up to (1,2) and down to (4,2))
+      setCell(3, 0, 'station', [false, true, false, false], 'source', 'mist');
+      setCell(3, 1, 'pathway', [false, true, false, true]); // E-W
+      setCell(3, 2, 'junction', [true, false, true, true]); // N-S-W
+      setCell(2, 2, 'pathway', [false, true, false, true]); // E-W -> needs rotation to N-S
+
+      // Lower Alembic Array (Row 4-5)
+      setCell(5, 0, 'station', [false, true, false, false], 'source', 'ether');
+      setCell(5, 1, 'pathway', [false, true, false, true]); // E-W
+      setCell(4, 2, 'junction', [true, true, true, false]); // N-E-S
+      setCell(4, 3, 'pathway', [true, false, true, false]); // N-S -> needs rotation to E-W
+      setCell(4, 4, 'station', [false, true, false, true], 'condenser');
+      setCell(4, 5, 'pathway', [false, true, false, true]); // E-W
+      setCell(4, 6, 'pathway', [true, false, true, false]); // N-S -> needs rotation to E-W
+      setCell(4, 7, 'station', [false, false, false, true], 'vessel');
+
+      // Moving dormant spore dead-ends
+      setCell(2, 4, 'dead-end', [true, false, false, false]);
+      setCell(5, 2, 'dead-end', [false, true, false, false]);
+      setCell(5, 6, 'dead-end', [true, false, false, false]);
+      return;
+    }
+
+    this.hazardCycles = [
+      { cells: [{ row: 4, col: 2 }, { row: 5, col: 2 }], index: 0, ports: [true, false, false, false] },
+      { cells: [{ row: 4, col: 5 }, { row: 5, col: 5 }], index: 0, ports: [false, true, false, false] },
+    ];
 
     // Level 1: Controlled introductory puzzle
     // Row 1: Spore Ether Source (1,0) -> (1,1) -> (1,2) -> down to (2,2)
