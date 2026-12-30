@@ -16,6 +16,8 @@ class MyceliumAlembic {
     this.tempEl = document.getElementById('hud-temp');
     this.levelBannerEl = document.getElementById('level-banner');
     this.nextLevelBtn = document.getElementById('btn-next-level');
+    this.muteBtn = document.getElementById('btn-mute');
+    this.isMuted = false;
     this.menuOverlay = document.getElementById('menu-overlay');
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
@@ -167,8 +169,34 @@ class MyceliumAlembic {
       this.exactMatchRefunded = true;
       this.movesRemaining += 2;
       this.showRefundFeedback();
+      this.playTone(660, 0.14);
     } else if (!report.allPure) {
       this.exactMatchRefunded = false;
+      this.playTone(340, 0.06);
+    }
+  }
+
+  /**
+   * Plays a subtle Web Audio API feedback tone when unmuted.
+   */
+  playTone(freq, duration) {
+    if (this.isMuted) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      if (!this.audioCtx) this.audioCtx = new AudioCtx();
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.05, this.audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + duration);
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
     }
   }
 
@@ -325,6 +353,14 @@ class MyceliumAlembic {
     this.nextLevelBtn?.addEventListener('click', () => {
       const next = this.grid.level === 1 ? 2 : 1;
       this.loadLevel(next);
+    });
+
+    this.muteBtn?.addEventListener('click', () => {
+      this.isMuted = !this.isMuted;
+      if (this.muteBtn) {
+        this.muteBtn.textContent = this.isMuted ? 'Sound: Off' : 'Sound: On';
+        this.muteBtn.setAttribute('aria-pressed', String(this.isMuted));
+      }
     });
 
     document.querySelectorAll('[data-back-to]').forEach((btn) => {

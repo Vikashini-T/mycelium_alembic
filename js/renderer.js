@@ -173,12 +173,21 @@ export class Renderer {
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Falling condensate droplet
+        // Falling condensate droplet & rising bubbles
         const dropY = midY - rStation * 0.35 + ((time * 18) % (rStation * 0.7));
         ctx.beginPath();
         ctx.arc(midX, dropY, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = '#a8f5e5';
         ctx.fill();
+
+        for (let b = 0; b < 3; b++) {
+          const bx = midX + Math.sin(time * 2 + b * 2.1) * (rStation * 0.32);
+          const by = midY + rStation * 0.4 - ((time * 14 + b * 7) % (rStation * 0.75));
+          ctx.beginPath();
+          ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(168, 245, 229, 0.65)';
+          ctx.fill();
+        }
       }
     } else if (cell.stationRole === 'vessel') {
       // Collection Flask: elixir fill level driven by condensationProgress
@@ -188,6 +197,16 @@ export class Renderer {
         ctx.arc(midX, midY, rStation * 0.62, Math.PI * (1 - fillRatio * 0.8), Math.PI * (fillRatio * 0.8), true);
         ctx.fillStyle = `rgba(217, 155, 67, ${0.45 + 0.35 * pulse})`;
         ctx.fill();
+
+        // Subtle rising elixir bubbles
+        for (let b = 0; b < 2; b++) {
+          const bx = midX + (b === 0 ? -4 : 4);
+          const by = midY + rStation * 0.35 - ((time * 10 + b * 5) % (rStation * 0.45));
+          ctx.beginPath();
+          ctx.arc(bx, by, 1.4, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 230, 175, 0.7)';
+          ctx.fill();
+        }
       }
 
       // Temperature bar & overheating warning

@@ -109,8 +109,13 @@ body {
 }
 
 .btn-level:hover {
-  background-color: rgba(61, 214, 181, 0.2);
+  background-color: rgba(61, 214, 181, 0.22);
+  box-shadow: 0 0 12px rgba(61, 214, 181, 0.25);
   transform: translateY(-1px);
+}
+
+.btn-level:active {
+  transform: translateY(0);
 }
 
 .hud-moves {
