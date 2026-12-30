@@ -17,6 +17,7 @@ export class Renderer {
     this.dpr = 1;
 
     this.playArea = { x: 0, y: 0, w: 0, h: 0 };
+    this.gridLayout = { x: 0, y: 0, cellSize: 48, cols: 8, rows: 6 };
     this.spores = [];
     this.mushrooms = [];
     this.hyphae = [];
@@ -94,20 +95,176 @@ export class Renderer {
   }
 
   /**
-   * Renders the full subterranean fungal-grove scene.
+   * Renders the full subterranean fungal-grove scene and structured grid.
    * @param {number} [time=0] - Elapsed time in seconds.
+   * @param {import('./grid.js').AlembicGrid} [grid]
    */
-  render(time = 0) {
+  render(time = 0, grid = null) {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
 
     this.drawCavernBackdrop();
     this.drawPlayableArea();
     this.drawHyphaeAndRoots();
+    if (grid) {
+      this.drawGrid(grid, time);
+    }
     this.drawUndergroundWalls();
     this.drawLabStructures(time);
     this.drawMushrooms(time);
     this.drawAtmosphericLighting(time);
+  }
+
+  /**
+   * Maps a canvas-local (CSS px) point to a grid cell { row, col } or null.
+   * @param {number} x
+   * @param {number} y
+   * @param {import('./grid.js').AlembicGrid} grid
+   */
+  getCellAtPoint(x, y, grid) {
+    const { x: gx, y: gy, cellSize } = this.gridLayout;
+    const col = Math.floor((x - gx) / cellSize);
+    const row = Math.floor((y - gy) / cellSize);
+    if (row < 0 || row >= grid.rows || col < 0 || col >= grid.cols) return null;
+    return { row, col };
+  }
+
+  /**
+   * Draws the structured grid, pathways, junctions, dead-ends, and stations.
+   * @param {import('./grid.js').AlembicGrid} grid
+   * @param {number} time
+   */
+  drawGrid(grid, time) {
+    const { ctx, playArea } = this;
+    const pad = 14;
+    const cellSize = Math.floor(
+      Math.min((playArea.w - pad * 2) / grid.cols, (playArea.h - pad * 2) / grid.rows)
+    );
+    const totalW = cellSize * grid.cols;
+    const totalH = cellSize * grid.rows;
+    const gx = Math.floor(playArea.x + (playArea.w - totalW) * 0.5);
+    const gy = Math.floor(playArea.y + (playArea.h - totalH) * 0.5);
+
+    this.gridLayout = { x: gx, y: gy, cellSize, cols: grid.cols, rows: grid.rows };
+
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const cell = grid.cells[r][c];
+        const cx = gx + c * cellSize;
+        const cy = gy + r * cellSize;
+        const midX = cx + cellSize * 0.5;
+        const midY = cy + cellSize * 0.5;
+
+        // Subtle cell slot
+        ctx.save();
+        ctx.strokeStyle = 'rgba(61, 214, 181, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+
+        if (cell.type === 'empty') {
+          ctx.restore();
+          continue;
+        }
+
+        const isConn = cell.connected;
+        const pulse = 0.75 + 0.25 * Math.sin(time * 2.5 + r + c);
+
+        // Draw port arms (N, E, S, W)
+        const dirs = [
+          [0, -cellSize * 0.5],
+          [cellSize * 0.5, 0],
+          [0, cellSize * 0.5],
+          [-cellSize * 0.5, 0],
+        ];
+
+        ctx.lineCap = 'round';
+        for (let d = 0; d < 4; d++) {
+          if (!cell.ports[d]) continue;
+          const [dx, dy] = dirs[d];
+
+          if (isConn) {
+            // Connected: glowing bioluminescent teal conduit
+            ctx.strokeStyle = `rgba(61, 214, 181, ${0.22 * pulse})`;
+            ctx.lineWidth = Math.max(8, cellSize * 0.22);
+            ctx.beginPath();
+            ctx.moveTo(midX, midY);
+            ctx.lineTo(midX + dx, midY + dy);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#3dd6b5';
+            ctx.lineWidth = Math.max(3, cellSize * 0.08);
+            ctx.beginPath();
+            ctx.moveTo(midX, midY);
+            ctx.lineTo(midX + dx, midY + dy);
+            ctx.stroke();
+          } else {
+            // Disconnected: dim dormant moss-slate with dashed core
+            ctx.strokeStyle = 'rgba(90, 115, 105, 0.35)';
+            ctx.lineWidth = Math.max(5, cellSize * 0.14);
+            ctx.beginPath();
+            ctx.moveTo(midX, midY);
+            ctx.lineTo(midX + dx, midY + dy);
+            ctx.stroke();
+
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(217, 155, 67, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(midX, midY);
+            ctx.lineTo(midX + dx, midY + dy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // Cell-type specific centerpiece
+        if (cell.type === 'junction') {
+          ctx.beginPath();
+          ctx.arc(midX, midY, cellSize * 0.16, 0, Math.PI * 2);
+          ctx.fillStyle = isConn ? '#16382e' : '#141c19';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = isConn ? '#3dd6b5' : '#6c8279';
+          ctx.stroke();
+        } else if (cell.type === 'dead-end') {
+          ctx.beginPath();
+          ctx.arc(midX, midY, cellSize * 0.13, 0, Math.PI * 2);
+          ctx.fillStyle = isConn ? '#3dd6b5' : '#4f635b';
+          ctx.fill();
+          if (!isConn) {
+            ctx.beginPath();
+            ctx.arc(midX, midY, cellSize * 0.05, 0, Math.PI * 2);
+            ctx.fillStyle = '#d99b43';
+            ctx.fill();
+          }
+        } else if (cell.type === 'station') {
+          const rStation = cellSize * 0.28;
+          ctx.beginPath();
+          ctx.arc(midX, midY, rStation, 0, Math.PI * 2);
+          ctx.fillStyle = '#0e1714';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = isConn
+            ? cell.stationRole === 'vessel'
+              ? '#d99b43'
+              : '#3dd6b5'
+            : '#5c7068';
+          ctx.stroke();
+
+          // Inner core indicator
+          ctx.beginPath();
+          ctx.arc(midX, midY, rStation * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = isConn
+            ? cell.stationRole === 'vessel'
+              ? '#d99b43'
+              : '#3dd6b5'
+            : 'rgba(217, 155, 67, 0.45)';
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
   }
 
   drawCavernBackdrop() {

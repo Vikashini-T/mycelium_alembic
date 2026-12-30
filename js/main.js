@@ -1,4 +1,5 @@
 import { Renderer } from './renderer.js';
+import { AlembicGrid } from './grid.js';
 
 /**
  * Core application bootstrap and frame loop for Mycelium Alembic.
@@ -12,6 +13,7 @@ class MyceliumAlembic {
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
 
+    this.grid = new AlembicGrid(8, 6);
     this.renderer = new Renderer(this.canvas);
     this.isInitialized = false;
     this.isRunning = false;
@@ -30,6 +32,13 @@ class MyceliumAlembic {
 
     this.renderer.resize();
     window.addEventListener('resize', this.handleResize);
+    this.canvas.addEventListener('click', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const hit = this.renderer.getCellAtPoint(e.clientX - rect.left, e.clientY - rect.top, this.grid);
+      if (hit) {
+        this.grid.rotateCell(hit.row, hit.col);
+      }
+    });
     this.bindMenuEvents();
 
     this.isInitialized = true;
@@ -122,7 +131,7 @@ class MyceliumAlembic {
     this.lastTimestamp = timestamp;
 
     this.update(dt);
-    this.renderer.render(timestamp * 0.001);
+    this.renderer.render(timestamp * 0.001, this.grid);
 
     this.rafId = requestAnimationFrame(this.loop);
   }
