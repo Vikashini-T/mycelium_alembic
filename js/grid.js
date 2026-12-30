@@ -61,33 +61,26 @@ export class AlembicGrid {
       cell.vaporType = vaporType;
     };
 
-    // Row 1: Spore Ether Source -> Pathway -> Junction -> Pathway -> Condenser -> Vessel
+    // Level 1: Controlled introductory puzzle
+    // Row 1: Spore Ether Source (1,0) -> (1,1) -> (1,2) -> down to (2,2)
     setCell(1, 0, 'station', [false, true, false, false], 'source', 'ether');
-    setCell(1, 1, 'pathway', [false, true, false, true]); // E-W
-    setCell(1, 2, 'junction', [false, true, true, true]); // E-S-W
-    setCell(1, 3, 'pathway', [false, true, false, true]); // E-W
-    setCell(1, 4, 'station', [false, true, true, true], 'condenser');
-    setCell(1, 5, 'pathway', [false, true, false, true]); // E-W
-    setCell(1, 6, 'station', [false, false, false, true], 'vessel');
+    setCell(1, 1, 'pathway', [false, true, false, true]); // E-W (aligned)
+    setCell(1, 2, 'pathway', [true, false, false, true]); // N-W (needs 1 click/rotation to S-W)
 
-    // Vertical branch from Junction (1,2) down to (3,2)
-    setCell(2, 2, 'pathway', [true, false, true, false]); // N-S
-    setCell(3, 2, 'junction', [true, true, true, false]); // N-E-S
-    setCell(4, 2, 'dead-end', [true, false, false, false]); // N dead-end (connected)
-
-    // Disconnected branch on the right/bottom to clearly show disconnected indicators
-    setCell(3, 3, 'pathway', [true, false, true, false]); // Rotated N-S (disconnected from (3,2) E!)
-    setCell(3, 4, 'pathway', [true, true, false, false]); // N-E corner (connects up to condenser (1,4) via (2,4))
-    setCell(2, 4, 'pathway', [true, false, true, false]); // N-S
-
-    // Second Vapor Input (Grove Mist) at (3, 0) -> (3, 1) -> connects to (3, 2)
+    // Row 3: Grove Mist Source (3,0) -> (3,1) -> (3,2) -> up to (2,2)
     setCell(3, 0, 'station', [false, true, false, false], 'source', 'mist');
-    setCell(3, 1, 'pathway', [false, true, false, true]); // E-W
+    setCell(3, 1, 'pathway', [true, false, true, false]); // N-S (needs 1 rotation to E-W)
+    setCell(3, 2, 'pathway', [true, false, false, true]); // N-W (aligned)
 
-    // Isolated dead-end & disconnected station cluster
+    // Row 2: Central Junction (2,2) -> Condenser (2,3) -> Pathway (2,4) -> Vessel (2,5)
+    setCell(2, 2, 'junction', [true, true, true, false]); // N-E-S (aligned)
+    setCell(2, 3, 'station', [false, true, false, true], 'condenser');
+    setCell(2, 4, 'pathway', [true, false, true, false]); // N-S (needs 1 rotation to E-W)
+    setCell(2, 5, 'station', [false, false, false, true], 'vessel');
+
+    // Cycling dormant spore dead-end hazard below the main route
+    setCell(4, 2, 'dead-end', [true, false, false, false]);
     setCell(4, 5, 'dead-end', [false, true, false, false]);
-    setCell(4, 6, 'pathway', [false, true, false, true]);
-    setCell(4, 7, 'station', [false, false, false, true], 'vessel');
   }
 
   /**

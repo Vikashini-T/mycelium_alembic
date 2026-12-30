@@ -167,6 +167,32 @@ body {
     0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
+.level-banner {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92%, 680px);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background-color: rgba(13, 19, 17, 0.85);
+  border: 1px solid var(--border-moss);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.level-banner strong {
+  color: var(--accent-spore);
+}
+
+.level-banner em {
+  color: var(--text-primary);
+  font-style: normal;
+}
+
 /* Menu Overlay & Smooth Screen Transitions */
 .menu-overlay {
   position: absolute;
