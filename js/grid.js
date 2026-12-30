@@ -92,7 +92,9 @@ export class AlembicGrid {
    */
   rotateCell(row, col) {
     const cell = this.cells[row]?.[col];
-    if (!cell || cell.type === 'empty' || cell.type === 'station') return false;
+    if (!cell || cell.type === 'empty' || cell.type === 'station' || cell.type === 'dead-end') {
+      return false;
+    }
 
     const [n, e, s, w] = cell.ports;
     cell.ports = [w, n, e, s];
@@ -115,7 +117,9 @@ export class AlembicGrid {
     const nr = row + DY[dir];
     const nc = col + DX[dir];
     const neighbor = this.cells[nr]?.[nc];
-    if (!neighbor || neighbor.type === 'empty' || !neighbor.connected) return null;
+    if (!neighbor || neighbor.type === 'empty' || neighbor.type === 'dead-end' || !neighbor.connected) {
+      return null;
+    }
     if (!neighbor.ports[OPPOSITE[dir]]) return null;
 
     return { row: nr, col: nc };

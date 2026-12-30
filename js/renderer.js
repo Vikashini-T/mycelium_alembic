@@ -377,16 +377,26 @@ export class Renderer {
           ctx.strokeStyle = isConn ? '#3dd6b5' : '#6c8279';
           ctx.stroke();
         } else if (cell.type === 'dead-end') {
+          // Dormant spore dead-end hazard: distinct dark-crimson/amber spore bulb
+          const rDead = cellSize * 0.18;
           ctx.beginPath();
-          ctx.arc(midX, midY, cellSize * 0.13, 0, Math.PI * 2);
-          ctx.fillStyle = isConn ? '#3dd6b5' : '#4f635b';
+          ctx.arc(midX, midY, rDead, 0, Math.PI * 2);
+          ctx.fillStyle = '#1f1215';
           ctx.fill();
-          if (!isConn) {
-            ctx.beginPath();
-            ctx.arc(midX, midY, cellSize * 0.05, 0, Math.PI * 2);
-            ctx.fillStyle = '#d99b43';
-            ctx.fill();
-          }
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = isConn ? '#e06c75' : '#8a4a52';
+          ctx.stroke();
+
+          // Hazard cross inside bulb
+          const off = rDead * 0.45;
+          ctx.beginPath();
+          ctx.moveTo(midX - off, midY - off);
+          ctx.lineTo(midX + off, midY + off);
+          ctx.moveTo(midX + off, midY - off);
+          ctx.lineTo(midX - off, midY + off);
+          ctx.strokeStyle = '#e06c75';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
         } else if (cell.type === 'station') {
           this.drawStationNode(midX, midY, cellSize, cell, time);
         }
