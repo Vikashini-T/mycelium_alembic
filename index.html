@@ -14,13 +14,18 @@
         <h1 class="brand-title">Mycelium Alembic</h1>
       </div>
       <div class="hud-metrics">
-        <button type="button" class="btn-level" id="btn-next-level">Level 2</button>
+        <span class="hud-pill" id="hud-level">Level 1</span>
+        <span class="hud-pill" id="hud-objective">Flasks: 0/1</span>
+        <span class="hud-pill" id="hud-temp">Temp: 22°C</span>
         <div class="hud-moves" id="hud-moves" aria-live="polite">Moves: 12</div>
         <div class="hud-purity" id="hud-purity" aria-live="polite">Purity: 0%</div>
         <div class="hud-status" id="hud-status" aria-live="polite">
           <span class="status-dot"></span>
           <span class="status-text">Initializing...</span>
         </div>
+        <button type="button" class="btn-level" id="btn-pause">Pause</button>
+        <button type="button" class="btn-level" id="btn-restart">Restart</button>
+        <button type="button" class="btn-level" id="btn-next-level">Level 2</button>
       </div>
     </header>
 
@@ -85,6 +90,19 @@
           </div>
           <div class="menu-actions">
             <button type="button" class="btn btn-secondary" data-back-to="screen-main">Back to Menu</button>
+          </div>
+        </section>
+        <!-- Game State Screen (Pause / Win / Lose) -->
+        <section class="menu-screen" id="screen-state" aria-labelledby="state-title" hidden>
+          <div class="menu-badge" id="state-badge">Simulation Paused</div>
+          <h2 class="screen-heading" id="state-title">Paused</h2>
+          <p class="menu-intro" id="state-message">
+            Take a moment to inspect the hyphae network.
+          </p>
+          <div class="menu-actions">
+            <button type="button" class="btn btn-primary" id="btn-state-primary">Resume</button>
+            <button type="button" class="btn btn-secondary" id="btn-state-restart">Restart Level</button>
+            <button type="button" class="btn btn-secondary" id="btn-state-menu">Main Menu</button>
           </div>
         </section>
       </div>

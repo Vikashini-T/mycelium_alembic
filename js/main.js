@@ -11,11 +11,15 @@ class MyceliumAlembic {
     this.statusTextEl = this.statusEl?.querySelector('.status-text');
     this.purityEl = document.getElementById('hud-purity');
     this.movesEl = document.getElementById('hud-moves');
+    this.levelEl = document.getElementById('hud-level');
+    this.objectiveEl = document.getElementById('hud-objective');
+    this.tempEl = document.getElementById('hud-temp');
     this.levelBannerEl = document.getElementById('level-banner');
     this.nextLevelBtn = document.getElementById('btn-next-level');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
+    this.gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'won' | 'lost'
 
     this.grid = new AlembicGrid(8, 6, 1);
     this.movesRemaining = 12;
@@ -106,7 +110,16 @@ class MyceliumAlembic {
     });
 
     window.addEventListener('keydown', (e) => {
-      if (this.menuOverlay?.classList.contains('is-visible')) return;
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (this.gameState === 'playing') {
+          this.pauseGame();
+        } else if (this.gameState === 'paused') {
+          this.resumeGame();
+        }
+        return;
+      }
+
+      if (this.gameState !== 'playing') return;
       if (this.movesRemaining <= 0) return;
 
       const dirMap = {
@@ -173,11 +186,58 @@ class MyceliumAlembic {
     }, 1600);
   }
 
+  pauseGame() {
+    this.gameState = 'paused';
+    this.showStateScreen('Simulation Paused', 'Paused', 'Take a moment to inspect the hyphae network.', 'Resume');
+  }
+
+  resumeGame() {
+    this.gameState = 'playing';
+    this.menuOverlay?.classList.remove('is-visible');
+  }
+
+  showStateScreen(badge, title, message, primaryLabel) {
+    const badgeEl = document.getElementById('state-badge');
+    const titleEl = document.getElementById('state-title');
+    const msgEl = document.getElementById('state-message');
+    const primaryBtn = document.getElementById('btn-state-primary');
+    if (badgeEl) badgeEl.textContent = badge;
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (primaryBtn) primaryBtn.textContent = primaryLabel;
+    this.showScreen('screen-state');
+    this.menuOverlay?.classList.add('is-visible');
+  }
+
   /**
    * Updates the HUD status based on whether all collection vessels are harmonized.
    */
   syncPuzzleStatus() {
     const report = this.grid.getPurityReport();
+
+    // Compute max vessel temperature & overheat check
+    let maxTemp = 22;
+    let anyOverheated = false;
+    for (let r = 0; r < this.grid.rows; r++) {
+      for (let c = 0; c < this.grid.cols; c++) {
+        const cell = this.grid.cells[r][c];
+        if (cell.type === 'station' && cell.stationRole === 'vessel') {
+          maxTemp = Math.max(maxTemp, cell.temperature);
+          if (cell.overheated) anyOverheated = true;
+        }
+      }
+    }
+
+    if (this.levelEl) this.levelEl.textContent = `Level ${this.grid.level}`;
+    if (this.objectiveEl) {
+      this.objectiveEl.textContent = `Flasks: ${report.pureVessels}/${report.totalVessels}`;
+    }
+    if (this.tempEl) {
+      this.tempEl.textContent = `Temp: ${Math.round(maxTemp)}°C`;
+      this.tempEl.classList.toggle('is-warn', maxTemp >= 70 && !anyOverheated);
+      this.tempEl.classList.toggle('is-danger', anyOverheated);
+    }
+
     if (this.purityEl) {
       this.purityEl.textContent = report.allPure
         ? `Purity: 100% (${report.pureVessels}/${report.totalVessels} Pure)`
@@ -191,10 +251,25 @@ class MyceliumAlembic {
       this.movesEl.classList.toggle('is-empty', this.movesRemaining <= 0);
     }
 
-    if (report.allPure) {
+    if (anyOverheated) {
+      this.setStatus('Flask Overheated!', false);
+      if (this.gameState === 'playing') {
+        this.gameState = 'lost';
+        this.showStateScreen('Failure', 'Flask Overheated!', 'A collection flask exceeded its safe 85°C limit.', 'Restart Level');
+      }
+    } else if (report.allPure) {
       this.setStatus('Pure Elixir Isolated!', true);
+      if (this.gameState === 'playing') {
+        this.gameState = 'won';
+        const nextLabel = this.grid.level === 1 ? 'Next Level (Level 2)' : 'Play Again';
+        this.showStateScreen('Victory', 'Pure Elixir Isolated!', 'All alembic flasks are harmonized at 100% purity.', nextLabel);
+      }
     } else if (this.movesRemaining <= 0) {
       this.setStatus('Out of Moves', false);
+      if (this.gameState === 'playing') {
+        this.gameState = 'lost';
+        this.showStateScreen('Failure', 'Out of Moves', 'You ran out of moves before isolating pure elixir.', 'Restart Level');
+      }
     } else {
       this.setStatus('Simulation Active', true);
     }
@@ -206,7 +281,37 @@ class MyceliumAlembic {
   bindMenuEvents() {
     document.getElementById('btn-play')?.addEventListener('click', () => {
       this.menuOverlay?.classList.remove('is-visible');
-      this.setStatus('Simulation Active', true);
+      this.gameState = 'playing';
+      this.syncPuzzleStatus();
+    });
+
+    document.getElementById('btn-pause')?.addEventListener('click', () => {
+      if (this.gameState === 'playing') this.pauseGame();
+      else if (this.gameState === 'paused') this.resumeGame();
+    });
+
+    document.getElementById('btn-restart')?.addEventListener('click', () => {
+      this.loadLevel(this.grid.level);
+    });
+
+    document.getElementById('btn-state-primary')?.addEventListener('click', () => {
+      if (this.gameState === 'paused') {
+        this.resumeGame();
+      } else if (this.gameState === 'won') {
+        this.loadLevel(this.grid.level === 1 ? 2 : 1);
+      } else {
+        this.loadLevel(this.grid.level);
+      }
+    });
+
+    document.getElementById('btn-state-restart')?.addEventListener('click', () => {
+      this.loadLevel(this.grid.level);
+    });
+
+    document.getElementById('btn-state-menu')?.addEventListener('click', () => {
+      this.gameState = 'menu';
+      this.showScreen('screen-main');
+      this.menuOverlay?.classList.add('is-visible');
     });
 
     document.getElementById('btn-instructions')?.addEventListener('click', () => {
@@ -240,6 +345,8 @@ class MyceliumAlembic {
     this.exactMatchRefunded = false;
     this.selectedNode = { row: 1, col: 0 };
     this.hoveredCell = null;
+    this.gameState = 'playing';
+    this.menuOverlay?.classList.remove('is-visible');
 
     if (this.nextLevelBtn) {
       this.nextLevelBtn.textContent = level === 2 ? 'Level 1' : 'Level 2';
@@ -323,6 +430,7 @@ class MyceliumAlembic {
    * @param {number} dt - Delta time in seconds.
    */
   update(dt) {
+    if (this.gameState !== 'playing') return;
     this.grid.updateHazards(dt);
     this.grid.updateCondensation(dt);
     this.syncPuzzleStatus();
