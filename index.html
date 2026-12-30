@@ -21,6 +21,65 @@
 
     <main class="canvas-stage" id="canvas-stage">
       <canvas id="game-canvas" aria-label="Mycelium Alembic simulation canvas"></canvas>
+
+      <div class="menu-overlay is-visible" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Game Menu">
+        <!-- Main Menu Screen -->
+        <section class="menu-screen is-active" id="screen-main" aria-labelledby="menu-title">
+          <div class="menu-badge">Subterranean Alchemical Simulation</div>
+          <h2 class="menu-title" id="menu-title">MYCELIUM ALEMBIC</h2>
+          <p class="menu-intro">
+            Operate living fungal alambic networks beneath the grove to channel, refine, and condense subterranean vapor into pure elixirs.
+          </p>
+          <nav class="menu-actions" aria-label="Main menu">
+            <button type="button" class="btn btn-primary" id="btn-play">Play</button>
+            <button type="button" class="btn btn-secondary" id="btn-instructions">Instructions</button>
+            <button type="button" class="btn btn-secondary" id="btn-credits">Credits</button>
+          </nav>
+        </section>
+
+        <!-- Instructions Screen -->
+        <section class="menu-screen" id="screen-instructions" aria-labelledby="instructions-title" hidden>
+          <h2 class="screen-heading" id="instructions-title">Instructions</h2>
+          <div class="screen-body">
+            <p>
+              Cultivate and link mycelial conduits between vapor vents, condensing chambers, and collection vessels.
+            </p>
+            <ul class="instruction-list">
+              <li>Route subterranean vapor through fungal nodes to purify and cool the mist.</li>
+              <li>Balance pressure and spore flow to prevent network overload.</li>
+              <li>Distill concentrated condensate into pure elixirs.</li>
+            </ul>
+          </div>
+          <div class="menu-actions">
+            <button type="button" class="btn btn-secondary" data-back-to="screen-main">Back to Menu</button>
+          </div>
+        </section>
+
+        <!-- Credits Screen -->
+        <section class="menu-screen" id="screen-credits" aria-labelledby="credits-title" hidden>
+          <h2 class="screen-heading" id="credits-title">Credits</h2>
+          <div class="screen-body">
+            <p class="credits-lead">Created for the Mycelium Alembic simulation.</p>
+            <dl class="credits-list">
+              <div class="credit-item">
+                <dt>Design &amp; Engineering</dt>
+                <dd>Mycelium Alembic Team</dd>
+              </div>
+              <div class="credit-item">
+                <dt>Visual Direction</dt>
+                <dd>Subterranean Fungal-Grove Theme</dd>
+              </div>
+              <div class="credit-item">
+                <dt>Technology</dt>
+                <dd>HTML5 Canvas &amp; Vanilla JavaScript</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="menu-actions">
+            <button type="button" class="btn btn-secondary" data-back-to="screen-main">Back to Menu</button>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 

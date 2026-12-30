@@ -8,6 +8,9 @@ class MyceliumAlembic {
     this.canvas = document.getElementById('game-canvas');
     this.statusEl = document.getElementById('hud-status');
     this.statusTextEl = this.statusEl?.querySelector('.status-text');
+    this.menuOverlay = document.getElementById('menu-overlay');
+    this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
+    this.activeScreenId = 'screen-main';
 
     this.renderer = new Renderer(this.canvas);
     this.isInitialized = false;
@@ -20,13 +23,14 @@ class MyceliumAlembic {
   }
 
   /**
-   * Initializes the canvas, listeners, and starts the render loop.
+   * Initializes the canvas, menu navigation, listeners, and starts the render loop.
    */
   init() {
     if (this.isInitialized || !this.canvas) return;
 
     this.renderer.resize();
     window.addEventListener('resize', this.handleResize);
+    this.bindMenuEvents();
 
     this.isInitialized = true;
     this.isRunning = true;
@@ -34,6 +38,59 @@ class MyceliumAlembic {
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  /**
+   * Wires up main menu, instructions, and credits navigation.
+   */
+  bindMenuEvents() {
+    document.getElementById('btn-play')?.addEventListener('click', () => {
+      this.menuOverlay?.classList.remove('is-visible');
+      this.setStatus('Simulation Active', true);
+    });
+
+    document.getElementById('btn-instructions')?.addEventListener('click', () => {
+      this.showScreen('screen-instructions');
+    });
+
+    document.getElementById('btn-credits')?.addEventListener('click', () => {
+      this.showScreen('screen-credits');
+    });
+
+    document.querySelectorAll('[data-back-to]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-back-to');
+        if (targetId) this.showScreen(targetId);
+      });
+    });
+  }
+
+  /**
+   * Smoothly transitions between menu screens.
+   * @param {string} targetId
+   */
+  showScreen(targetId) {
+    if (targetId === this.activeScreenId) return;
+
+    const current = document.getElementById(this.activeScreenId);
+    const next = document.getElementById(targetId);
+    if (!next) return;
+
+    if (current) {
+      current.classList.remove('is-active');
+      window.setTimeout(() => {
+        if (!current.classList.contains('is-active')) {
+          current.hidden = true;
+        }
+      }, 320);
+    }
+
+    next.hidden = false;
+    requestAnimationFrame(() => {
+      next.classList.add('is-active');
+    });
+
+    this.activeScreenId = targetId;
   }
 
   /**
