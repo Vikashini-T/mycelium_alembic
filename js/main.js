@@ -84,6 +84,7 @@ class MyceliumAlembic {
         if (!this.grid.cells[this.selectedNode.row]?.[this.selectedNode.col]?.connected) {
           this.selectedNode = { row: 1, col: 0 };
         }
+        this.syncPuzzleStatus();
       }
     });
 
@@ -115,8 +116,20 @@ class MyceliumAlembic {
         e.preventDefault();
         const target = this.hoveredCell || this.selectedNode;
         this.grid.rotateCell(target.row, target.col);
+        this.syncPuzzleStatus();
       }
     });
+  }
+
+  /**
+   * Updates the HUD status based on whether all collection vessels are harmonized.
+   */
+  syncPuzzleStatus() {
+    if (this.grid.isSolved()) {
+      this.setStatus('Network Harmonized — Distilling', true);
+    } else {
+      this.setStatus('Simulation Active', true);
+    }
   }
 
   /**

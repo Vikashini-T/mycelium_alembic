@@ -302,6 +302,14 @@ export class Renderer {
             ctx.stroke();
             ctx.setLineDash([]);
           }
+
+          // Incorrect alignment indicator: unsealed/mismatched port cap
+          if (grid.isPortMisaligned(r, c, d)) {
+            ctx.beginPath();
+            ctx.arc(midX + dx * 0.92, midY + dy * 0.92, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(224, 108, 117, 0.85)';
+            ctx.fill();
+          }
         }
 
         // Cell-type specific centerpiece

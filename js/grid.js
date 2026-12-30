@@ -206,4 +206,37 @@ export class AlembicGrid {
     if (!first) return true;
     return vapors.every((v) => first.compatibleWith.includes(v));
   }
+
+  /**
+   * Returns true if a cell's open port points to a blocked/empty cell or a mismatched port.
+   * @param {number} row
+   * @param {number} col
+   * @param {number} dir
+   * @returns {boolean}
+   */
+  isPortMisaligned(row, col, dir) {
+    const cell = this.cells[row]?.[col];
+    if (!cell || !cell.ports[dir]) return false;
+    const neighbor = this.cells[row + DY[dir]]?.[col + DX[dir]];
+    if (!neighbor || neighbor.type === 'empty') return true;
+    return !neighbor.ports[OPPOSITE[dir]];
+  }
+
+  /**
+   * Returns true when every collection vessel is connected and receiving compatible vapor.
+   * @returns {boolean}
+   */
+  isSolved() {
+    let vesselCount = 0;
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.cells[r][c];
+        if (cell.type === 'station' && cell.stationRole === 'vessel') {
+          vesselCount++;
+          if (!cell.connected || !cell.compatible) return false;
+        }
+      }
+    }
+    return vesselCount > 0;
+  }
 }
