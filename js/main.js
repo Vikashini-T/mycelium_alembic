@@ -122,7 +122,7 @@ class MyceliumAlembic {
     this.lastTimestamp = timestamp;
 
     this.update(dt);
-    this.renderer.render();
+    this.renderer.render(timestamp * 0.001);
 
     this.rafId = requestAnimationFrame(this.loop);
   }
