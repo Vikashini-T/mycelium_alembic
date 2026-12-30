@@ -38,7 +38,8 @@ export class AlembicGrid {
         vaporType: null, // 'ether' | 'mist' | 'amber' (for sources)
         vapors: [], // active vapor fractions reaching this cell
         compatible: true, // whether arriving vapor fractions can be processed together
-        operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'offline'
+        condensationProgress: 0, // 0..1 liquid condensation / fill level
+        operatingState: 'offline', // 'active' | 'condensing' | 'collecting' | 'conflict' | 'offline'
         connected: false,
       }))
     );
@@ -220,6 +221,54 @@ export class AlembicGrid {
     const neighbor = this.cells[row + DY[dir]]?.[col + DX[dir]];
     if (!neighbor || neighbor.type === 'empty') return true;
     return !neighbor.ports[OPPOSITE[dir]];
+  }
+
+  /**
+   * Returns true if any open port on the cell is misaligned.
+   * @param {number} row
+   * @param {number} col
+   * @returns {boolean}
+   */
+  hasMisalignedPorts(row, col) {
+    for (let d = 0; d < 4; d++) {
+      if (this.isPortMisaligned(row, col, d)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Advances condensation in correctly aligned, compatible chambers.
+   * Incorrectly routed or conflicting vapor drains progress and produces no elixir.
+   * @param {number} dt - Delta time in seconds.
+   */
+  updateCondensation(dt) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.cells[r][c];
+        if (cell.type !== 'station') continue;
+
+        const validRoute =
+          cell.connected && cell.compatible && !this.hasMisalignedPorts(r, c);
+
+        if (cell.stationRole === 'condenser') {
+          if (validRoute && cell.vapors.length > 0) {
+            cell.operatingState = 'condensing';
+            cell.condensationProgress = (cell.condensationProgress + dt * 0.4) % 1;
+          } else {
+            cell.condensationProgress = Math.max(0, cell.condensationProgress - dt * 0.6);
+            cell.operatingState = !cell.connected ? 'offline' : 'conflict';
+          }
+        } else if (cell.stationRole === 'vessel') {
+          if (validRoute && cell.vapors.length > 0) {
+            cell.operatingState = 'collecting';
+            cell.condensationProgress = Math.min(1, cell.condensationProgress + dt * 0.25);
+          } else {
+            cell.condensationProgress = Math.max(0, cell.condensationProgress - dt * 0.5);
+            cell.operatingState = !cell.connected ? 'offline' : 'conflict';
+          }
+        }
+      }
+    }
   }
 
   /**

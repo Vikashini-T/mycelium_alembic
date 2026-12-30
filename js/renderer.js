@@ -152,18 +152,43 @@ export class Renderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     } else if (cell.stationRole === 'condenser') {
-      // Condensation Chamber: internal coil ring
+      // Condensation Chamber: progress arc + animated condensate droplets
       ctx.beginPath();
-      ctx.arc(midX, midY, rStation * 0.52, 0, Math.PI * 1.5);
+      ctx.arc(midX, midY, rStation * 0.55, 0, Math.PI * 1.5);
       ctx.strokeStyle = isConn ? accent : '#5c7068';
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      if (cell.operatingState === 'condensing') {
+        // Progress ring
+        ctx.beginPath();
+        ctx.arc(
+          midX,
+          midY,
+          rStation * 0.78,
+          -Math.PI * 0.5,
+          -Math.PI * 0.5 + Math.PI * 2 * cell.condensationProgress
+        );
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Falling condensate droplet
+        const dropY = midY - rStation * 0.35 + ((time * 18) % (rStation * 0.7));
+        ctx.beginPath();
+        ctx.arc(midX, dropY, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#a8f5e5';
+        ctx.fill();
+      }
     } else if (cell.stationRole === 'vessel') {
-      // Collection Flask: elixir fill level
-      ctx.beginPath();
-      ctx.arc(midX, midY, rStation * 0.58, 0, Math.PI, false);
-      ctx.fillStyle = isConn ? `rgba(217, 155, 67, ${0.55 + 0.3 * pulse})` : 'rgba(90, 110, 102, 0.25)';
-      ctx.fill();
+      // Collection Flask: elixir fill level driven by condensationProgress
+      const fillRatio = cell.operatingState === 'collecting' ? Math.max(0.25, cell.condensationProgress) : 0;
+      if (fillRatio > 0) {
+        ctx.beginPath();
+        ctx.arc(midX, midY, rStation * 0.62, Math.PI * (1 - fillRatio * 0.8), Math.PI * (fillRatio * 0.8), true);
+        ctx.fillStyle = `rgba(217, 155, 67, ${0.45 + 0.35 * pulse})`;
+        ctx.fill();
+      }
     }
 
     // Operating state label

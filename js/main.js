@@ -223,11 +223,11 @@ class MyceliumAlembic {
   }
 
   /**
-   * Placeholder update hook for future simulation mechanics.
-   * @param {number} _dt - Delta time in seconds.
+   * Advances simulation state each frame.
+   * @param {number} dt - Delta time in seconds.
    */
-  update(_dt) {
-    // Gameplay mechanics will be added in future iterations.
+  update(dt) {
+    this.grid.updateCondensation(dt);
   }
 }
 
