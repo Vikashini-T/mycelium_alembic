@@ -17,7 +17,8 @@ class MyceliumAlembic {
 
     this.grid = new AlembicGrid(8, 6);
     this.movesRemaining = 12;
-    this.bestPureVessels = 0;
+    this.exactMatchRefunded = false;
+    this.refundFeedbackTimer = null;
     this.selectedNode = { row: 1, col: 0 };
     this.hoveredCell = null;
     this.renderer = new Renderer(this.canvas);
@@ -141,16 +142,33 @@ class MyceliumAlembic {
   }
 
   /**
-   * Consumes one move from the budget and awards a +2 move refund
-   * when a new pure vessel is isolated.
+   * Consumes one move from the budget and refunds +2 moves only when
+   * the alembic alignment achieves an exact match (all vessels pure).
    */
   consumeMove() {
     this.movesRemaining = Math.max(0, this.movesRemaining - 1);
     const report = this.grid.getPurityReport();
-    if (report.pureVessels > this.bestPureVessels) {
-      this.bestPureVessels = report.pureVessels;
+    if (report.allPure && !this.exactMatchRefunded) {
+      this.exactMatchRefunded = true;
       this.movesRemaining += 2;
+      this.showRefundFeedback();
+    } else if (!report.allPure) {
+      this.exactMatchRefunded = false;
     }
+  }
+
+  /**
+   * Displays a clear visual highlight on the HUD moves badge when a refund is earned.
+   */
+  showRefundFeedback() {
+    if (!this.movesEl) return;
+    this.movesEl.textContent = `Moves: ${this.movesRemaining} (+2 Refund!)`;
+    this.movesEl.classList.add('is-refunded');
+    if (this.refundFeedbackTimer) clearTimeout(this.refundFeedbackTimer);
+    this.refundFeedbackTimer = window.setTimeout(() => {
+      this.movesEl?.classList.remove('is-refunded');
+      this.syncPuzzleStatus();
+    }, 1600);
   }
 
   /**
@@ -165,7 +183,7 @@ class MyceliumAlembic {
       this.purityEl.classList.toggle('is-pure', report.allPure);
     }
 
-    if (this.movesEl) {
+    if (this.movesEl && !this.movesEl.classList.contains('is-refunded')) {
       this.movesEl.textContent = `Moves: ${this.movesRemaining}`;
       this.movesEl.classList.toggle('is-low', this.movesRemaining > 0 && this.movesRemaining <= 3);
       this.movesEl.classList.toggle('is-empty', this.movesRemaining <= 0);
