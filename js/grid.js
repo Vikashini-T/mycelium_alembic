@@ -1,0 +1,124 @@
+/**
+ * Grid model for Mycelium Alembic.
+ * Cell types: 'empty' | 'pathway' | 'junction' | 'dead-end' | 'station'
+ * Directions: 0 = N, 1 = E, 2 = S, 3 = W
+ */
+
+const OPPOSITE = [2, 3, 0, 1];
+const DX = [0, 1, 0, -1];
+const DY = [-1, 0, 1, 0];
+
+export class AlembicGrid {
+  /**
+   * @param {number} cols
+   * @param {number} rows
+   */
+  constructor(cols = 8, rows = 6) {
+    this.cols = cols;
+    this.rows = rows;
+    this.cells = [];
+    this.buildInitialLayout();
+    this.recomputeConnections();
+  }
+
+  /**
+   * Creates a structured puzzle/simulation layout with pathways, junctions,
+   * dead-ends, and alembic processing stations (some connected, some disconnected).
+   */
+  buildInitialLayout() {
+    this.cells = Array.from({ length: this.rows }, (_, r) =>
+      Array.from({ length: this.cols }, (_, c) => ({
+        row: r,
+        col: c,
+        type: 'empty',
+        ports: [false, false, false, false], // [N, E, S, W]
+        stationRole: null, // 'source' | 'condenser' | 'vessel'
+        connected: false,
+      }))
+    );
+
+    const setCell = (r, c, type, ports, stationRole = null) => {
+      const cell = this.cells[r]?.[c];
+      if (!cell) return;
+      cell.type = type;
+      cell.ports = [...ports];
+      cell.stationRole = stationRole;
+    };
+
+    // Row 1: Vapor Source -> Pathway -> Junction -> Pathway -> Condenser -> Vessel
+    setCell(1, 0, 'station', [false, true, false, false], 'source');
+    setCell(1, 1, 'pathway', [false, true, false, true]); // E-W
+    setCell(1, 2, 'junction', [false, true, true, true]); // E-S-W
+    setCell(1, 3, 'pathway', [false, true, false, true]); // E-W
+    setCell(1, 4, 'station', [false, true, true, true], 'condenser');
+    setCell(1, 5, 'pathway', [false, true, false, true]); // E-W
+    setCell(1, 6, 'station', [false, false, false, true], 'vessel');
+
+    // Vertical branch from Junction (1,2) down to (3,2)
+    setCell(2, 2, 'pathway', [true, false, true, false]); // N-S
+    setCell(3, 2, 'junction', [true, true, true, false]); // N-E-S
+    setCell(4, 2, 'dead-end', [true, false, false, false]); // N dead-end (connected)
+
+    // Disconnected branch on the right/bottom to clearly show disconnected indicators
+    setCell(3, 3, 'pathway', [true, false, true, false]); // Rotated N-S (disconnected from (3,2) E!)
+    setCell(3, 4, 'pathway', [true, true, false, false]); // N-E corner (connects up to condenser (1,4) via (2,4))
+    setCell(2, 4, 'pathway', [true, false, true, false]); // N-S
+
+    // Isolated dead-end & disconnected station cluster
+    setCell(4, 5, 'dead-end', [false, true, false, false]);
+    setCell(4, 6, 'pathway', [false, true, false, true]);
+    setCell(4, 7, 'station', [false, false, false, true], 'vessel');
+  }
+
+  /**
+   * Rotates a rotatable cell (pathway, junction, dead-end) 90 degrees clockwise.
+   * @param {number} row
+   * @param {number} col
+   * @returns {boolean} True if rotated.
+   */
+  rotateCell(row, col) {
+    const cell = this.cells[row]?.[col];
+    if (!cell || cell.type === 'empty' || cell.type === 'station') return false;
+
+    const [n, e, s, w] = cell.ports;
+    cell.ports = [w, n, e, s];
+    this.recomputeConnections();
+    return true;
+  }
+
+  /**
+   * Runs BFS from all 'source' stations to mark connected vs. disconnected cells.
+   */
+  recomputeConnections() {
+    const queue = [];
+
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.cells[r][c];
+        cell.connected = false;
+        if (cell.type === 'station' && cell.stationRole === 'source') {
+          cell.connected = true;
+          queue.push(cell);
+        }
+      }
+    }
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      for (let dir = 0; dir < 4; dir++) {
+        if (!current.ports[dir]) continue;
+
+        const nr = current.row + DY[dir];
+        const nc = current.col + DX[dir];
+        const neighbor = this.cells[nr]?.[nc];
+        if (!neighbor || neighbor.type === 'empty' || neighbor.connected) continue;
+
+        // Mutual port match required
+        if (neighbor.ports[OPPOSITE[dir]]) {
+          neighbor.connected = true;
+          queue.push(neighbor);
+        }
+      }
+    }
+  }
+}
