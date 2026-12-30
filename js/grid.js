@@ -288,4 +288,49 @@ export class AlembicGrid {
     }
     return vesselCount > 0;
   }
+
+  /**
+   * Evaluates purity across all collection flasks against the required vapor fractions.
+   * Only valid, compatible combinations containing all required fractions produce pure elixir.
+   * @param {string[]} [requiredVapors=['ether', 'mist']]
+   * @returns {{ purity: number, pureVessels: number, totalVessels: number, allPure: boolean }}
+   */
+  getPurityReport(requiredVapors = ['ether', 'mist']) {
+    let totalVessels = 0;
+    let pureVessels = 0;
+    let puritySum = 0;
+
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.cells[r][c];
+        if (cell.type !== 'station' || cell.stationRole !== 'vessel') continue;
+
+        totalVessels++;
+        const valid =
+          cell.connected &&
+          cell.compatible &&
+          !this.hasMisalignedPorts(r, c) &&
+          cell.vapors.length > 0;
+
+        if (!valid) {
+          cell.isPure = false;
+          continue;
+        }
+
+        const matched = requiredVapors.filter((v) => cell.vapors.includes(v)).length;
+        const ratio = matched / requiredVapors.length;
+        cell.isPure = ratio === 1;
+        if (cell.isPure) pureVessels++;
+        puritySum += ratio * 100;
+      }
+    }
+
+    const purity = totalVessels > 0 ? Math.round(puritySum / totalVessels) : 0;
+    return {
+      purity,
+      pureVessels,
+      totalVessels,
+      allPure: totalVessels > 0 && pureVessels === totalVessels,
+    };
+  }
 }

@@ -9,6 +9,7 @@ class MyceliumAlembic {
     this.canvas = document.getElementById('game-canvas');
     this.statusEl = document.getElementById('hud-status');
     this.statusTextEl = this.statusEl?.querySelector('.status-text');
+    this.purityEl = document.getElementById('hud-purity');
     this.menuOverlay = document.getElementById('menu-overlay');
     this.menuScreens = Array.from(document.querySelectorAll('.menu-screen'));
     this.activeScreenId = 'screen-main';
@@ -39,7 +40,7 @@ class MyceliumAlembic {
 
     this.isInitialized = true;
     this.isRunning = true;
-    this.setStatus('Alembic Ready', true);
+    this.syncPuzzleStatus();
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
@@ -125,8 +126,16 @@ class MyceliumAlembic {
    * Updates the HUD status based on whether all collection vessels are harmonized.
    */
   syncPuzzleStatus() {
-    if (this.grid.isSolved()) {
-      this.setStatus('Network Harmonized — Distilling', true);
+    const report = this.grid.getPurityReport();
+    if (this.purityEl) {
+      this.purityEl.textContent = report.allPure
+        ? `Purity: 100% (${report.pureVessels}/${report.totalVessels} Pure)`
+        : `Purity: ${report.purity}%`;
+      this.purityEl.classList.toggle('is-pure', report.allPure);
+    }
+
+    if (report.allPure) {
+      this.setStatus('Pure Elixir Isolated!', true);
     } else {
       this.setStatus('Simulation Active', true);
     }

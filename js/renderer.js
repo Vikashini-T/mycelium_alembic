@@ -195,8 +195,14 @@ export class Renderer {
     ctx.font = `600 ${Math.max(8, Math.floor(cellSize * 0.14))}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    const stateLabel =
+      cell.stationRole === 'vessel' && cell.operatingState === 'collecting'
+        ? cell.isPure
+          ? 'PURE ELIXIR'
+          : 'IMPURE'
+        : cell.operatingState.toUpperCase();
     ctx.fillStyle = !cell.compatible ? '#e06c75' : isConn ? accent : '#7a9188';
-    ctx.fillText(cell.operatingState.toUpperCase(), midX, midY + rStation + 3);
+    ctx.fillText(stateLabel, midX, midY + rStation + 3);
 
     // Vapor fraction compatibility pips
     if (isConn && cell.vapors.length > 0) {
