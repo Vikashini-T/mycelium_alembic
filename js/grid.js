@@ -19,6 +19,12 @@ export class AlembicGrid {
     this.cols = cols;
     this.rows = rows;
     this.cells = [];
+    this.hazardTimer = 0;
+    this.hazardInterval = 3.5;
+    this.hazardCycles = [
+      { cells: [{ row: 4, col: 2 }, { row: 5, col: 2 }], index: 0, ports: [true, false, false, false] },
+      { cells: [{ row: 4, col: 5 }, { row: 5, col: 5 }], index: 0, ports: [false, true, false, false] },
+    ];
     this.buildInitialLayout();
     this.recomputeConnections();
   }
@@ -305,6 +311,43 @@ export class AlembicGrid {
       cell.overheated = false;
     }
     return true;
+  }
+
+  /**
+   * Cycles dormant spore dead-ends between safe patrol positions on a timer
+   * without disrupting existing pathways, stations, or collision rules.
+   * @param {number} dt - Delta time in seconds.
+   */
+  updateHazards(dt) {
+    this.hazardTimer += dt;
+    if (this.hazardTimer < this.hazardInterval) return;
+    this.hazardTimer = 0;
+
+    let moved = false;
+    for (const cycle of this.hazardCycles) {
+      const currPos = cycle.cells[cycle.index];
+      const nextIndex = (cycle.index + 1) % cycle.cells.length;
+      const nextPos = cycle.cells[nextIndex];
+
+      const currCell = this.cells[currPos.row]?.[currPos.col];
+      const nextCell = this.cells[nextPos.row]?.[nextPos.col];
+
+      if (currCell?.type === 'dead-end' && nextCell?.type === 'empty') {
+        currCell.type = 'empty';
+        currCell.ports = [false, false, false, false];
+        currCell.connected = false;
+        currCell.vapors = [];
+
+        nextCell.type = 'dead-end';
+        nextCell.ports = [...cycle.ports];
+        cycle.index = nextIndex;
+        moved = true;
+      }
+    }
+
+    if (moved) {
+      this.recomputeConnections();
+    }
   }
 
   /**

@@ -293,6 +293,7 @@ class MyceliumAlembic {
    * @param {number} dt - Delta time in seconds.
    */
   update(dt) {
+    this.grid.updateHazards(dt);
     this.grid.updateCondensation(dt);
     this.syncPuzzleStatus();
   }
